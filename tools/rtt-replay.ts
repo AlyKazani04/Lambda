@@ -7,6 +7,8 @@ import { readFileSync } from 'node:fs';
 import { parsePacket } from '../apps/proxy/src/l4/packet-parser.js';
 import { RttAnalyser } from '../apps/proxy/src/l4/rtt.js';
 import { createFrameBus } from '../apps/proxy/src/bus/redis.js';
+import { createEventSink } from './event-sink.js';
+import { discoverRedis } from './discover-redis.js';
 
 const path = process.argv[2];
 if (path === undefined) {
@@ -27,8 +29,10 @@ const readU32 = (offset: number): number =>
   isLittleEndian ? buffer.readUInt32LE(offset) : buffer.readUInt32BE(offset);
 const unitsPerSecond = isNanosecond ? 1_000_000_000 : 1_000_000;
 
-const redisUrl = (process.env.REDIS_URL ?? '').trim();
+const configuredRedis = (process.env.REDIS_URL ?? '').trim();
+const redisUrl = configuredRedis === '' ? await discoverRedis() : configuredRedis;
 const bus = redisUrl === '' ? null : createFrameBus({ url: redisUrl, historyLimit: 10_000 });
+const sink = createEventSink();
 if (bus !== null) {
   await Promise.race([
     bus.ready(),
@@ -48,6 +52,7 @@ const analyser = new RttAnalyser({
         `rto=${event.rtoMs}ms backedOff=${event.backedOff}`,
     );
     bus?.publishRtt(event);
+    sink.publish('rtt', event);
   },
 });
 
@@ -81,4 +86,5 @@ while (offset + 16 <= buffer.length) {
 }
 
 console.log(`replay ${path}: parsed=${parsed} skipped=${skipped} samples=${samples} pending=${analyser.pendingCount}`);
+await sink.close();
 await bus?.close();
