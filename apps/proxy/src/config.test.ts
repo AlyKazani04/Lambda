@@ -4,6 +4,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
+import { DEFAULT_ANOMALY_THRESHOLDS } from 'shared-types';
+
 import {
   DEFAULT_SLOWLORIS_BODY_MS,
   DEFAULT_SLOWLORIS_HEADERS_MS,
@@ -44,6 +46,37 @@ test('invalid threshold and enable values fail at startup', () => {
   assert.throws(() => loadConfig({ SLOWLORIS_HEADERS_MS: '7000000' }), /SLOWLORIS_HEADERS_MS/);
   assert.throws(() => loadConfig({ SLOWLORIS_IDLE_MS: 'abc' }), /SLOWLORIS_IDLE_MS/);
   assert.throws(() => loadConfig({ SLOWLORIS_ENABLED: 'maybe' }), /SLOWLORIS_ENABLED/);
+});
+
+test('anomaly thresholds default above the measured legitimate load', () => {
+  const config = loadConfig({});
+  assert.deepEqual(config.anomalyThresholds, DEFAULT_ANOMALY_THRESHOLDS);
+  assert.ok(config.anomalyThresholds.minSynRate > 1_102);
+  assert.ok(config.anomalyThresholds.minAggregateSynRate > 1_102);
+});
+
+test('anomaly thresholds are overridable and validated', () => {
+  const config = loadConfig({
+    ANOMALY_WINDOW_MS: '3000',
+    ANOMALY_MIN_DISTINCT_PORTS: '12',
+    ANOMALY_MIN_UNANSWERED_RATIO: '0.9',
+    ANOMALY_MIN_SYN_RATE: '500',
+    ANOMALY_MIN_AGGREGATE_SYN_RATE: '2000',
+    ANOMALY_MAX_COMPLETION_RATIO: '0.1',
+    ANOMALY_MIN_RST_COUNT: '10',
+    ANOMALY_MIN_RST_RATE: '4',
+    ANOMALY_MIN_AGGREGATE_RST_RATE: '20',
+  });
+  assert.equal(config.anomalyThresholds.windowMs, 3_000);
+  assert.equal(config.anomalyThresholds.minDistinctPorts, 12);
+  assert.equal(config.anomalyThresholds.minUnansweredRatio, 0.9);
+  assert.equal(config.anomalyThresholds.minSynRate, 500);
+  assert.equal(config.anomalyThresholds.maxCompletionRatio, 0.1);
+  assert.equal(config.anomalyThresholds.minRstRate, 4);
+
+  assert.throws(() => loadConfig({ ANOMALY_MIN_UNANSWERED_RATIO: '1.5' }), /ANOMALY_MIN_UNANSWERED_RATIO/);
+  assert.throws(() => loadConfig({ ANOMALY_MIN_SYN_RATE: '-1' }), /ANOMALY_MIN_SYN_RATE/);
+  assert.throws(() => loadConfig({ ANOMALY_WINDOW_MS: '0' }), /ANOMALY_WINDOW_MS/);
 });
 
 test('TLS is off by default and secrets stay out of the frame log', () => {

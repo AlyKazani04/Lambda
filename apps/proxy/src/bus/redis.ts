@@ -15,7 +15,13 @@ import {
   SLOWLORIS_HISTORY_KEY,
   SNI_ROUTE_CHANNEL,
   SNI_ROUTE_HISTORY_KEY,
+  ANOMALY_CHANNEL,
+  ANOMALY_HISTORY_KEY,
+  REASSEMBLY_CHANNEL,
+  REASSEMBLY_HISTORY_KEY,
   type FrameEvent,
+  type AnomalyEvent,
+  type ReassemblyEvent,
   type RetransmitEvent,
   type SlowlorisEvent,
   type SniRouteEvent,
@@ -37,6 +43,8 @@ export interface FrameBus {
   publishRetransmit(event: RetransmitEvent): void;
   publishSlowloris(event: SlowlorisEvent): void;
   publishSniRoute(event: SniRouteEvent): void;
+  publishAnomaly(event: AnomalyEvent): void;
+  publishReassembly(event: ReassemblyEvent): void;
   ready(): Promise<void>;
   close(): Promise<void>;
 }
@@ -80,6 +88,8 @@ export function createFrameBus(config: BusConfig): FrameBus {
     publishRetransmit: (event) => publish(RETRANSMIT_CHANNEL, RETRANSMIT_HISTORY_KEY, event),
     publishSlowloris: (event) => publish(SLOWLORIS_CHANNEL, SLOWLORIS_HISTORY_KEY, event),
     publishSniRoute: (event) => publish(SNI_ROUTE_CHANNEL, SNI_ROUTE_HISTORY_KEY, event),
+    publishAnomaly: (event) => publish(ANOMALY_CHANNEL, ANOMALY_HISTORY_KEY, event),
+    publishReassembly: (event) => publish(REASSEMBLY_CHANNEL, REASSEMBLY_HISTORY_KEY, event),
     ready,
     close: async () => {
       await Promise.allSettled([...pending]);

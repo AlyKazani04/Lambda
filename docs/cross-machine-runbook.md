@@ -185,7 +185,8 @@ run:
   even with host capture those packets are skipped.
 
 That is why Frames can be active while the other views stay empty — exactly the
-behaviour documented in the README's cross-machine notes. To populate those
+behaviour described in [capture limitations](l4-pipeline.md#deployment-and-capture-limitations) and
+[cross-machine testing traps](operations.md#cross-machine-testing-traps). To populate those
 views, capture on the host from LAN traffic and replay offline:
 
 ```bash

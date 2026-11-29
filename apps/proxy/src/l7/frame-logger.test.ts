@@ -24,6 +24,8 @@ class RecordingBus implements FrameBus {
   publishRetransmit(): void {}
   publishSlowloris(): void {}
   publishSniRoute(): void {}
+  publishAnomaly(): void {}
+  publishReassembly(): void {}
   ready(): Promise<void> { return Promise.resolve(); }
   async close(): Promise<void> {}
 }

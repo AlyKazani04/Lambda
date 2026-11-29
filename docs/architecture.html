@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Lambda Architecture</title>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: 'JetBrains Mono', monospace; background: #020617; min-height: 100vh; padding: 2rem; color: white; }
+    .container { max-width: 1200px; margin: 0 auto; }
+    .header { margin-bottom: 2rem; }
+    .header-row { display: flex; align-items: center; gap: 1rem; margin-bottom: 0.5rem; }
+    .pulse-dot { width: 12px; height: 12px; background: #22d3ee; border-radius: 50%; animation: pulse 2s infinite; }
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+    h1 { font-size: 1.5rem; font-weight: 700; letter-spacing: -0.025em; }
+    .subtitle { color: #94a3b8; font-size: 0.875rem; margin-left: 1.75rem; }
+    .diagram-container { background: rgba(15, 23, 42, 0.5); border-radius: 1rem; border: 1px solid #1e293b; padding: 1.5rem; overflow-x: auto; }
+    svg { width: 100%; min-width: 900px; display: block; }
+    .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1rem; margin-top: 2rem; }
+    .card { background: rgba(15, 23, 42, 0.5); border-radius: 0.75rem; border: 1px solid #1e293b; padding: 1.25rem; }
+    .card-header { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.75rem; }
+    .card-dot { width: 8px; height: 8px; border-radius: 50%; }
+    .card-dot.cyan { background: #22d3ee; }
+    .card-dot.emerald { background: #34d399; }
+    .card-dot.violet { background: #a78bfa; }
+    .card h3 { font-size: 0.875rem; font-weight: 600; }
+    .card ul { list-style: none; color: #94a3b8; font-size: 0.75rem; }
+    .card li { margin-bottom: 0.375rem; }
+    .footer { text-align: center; margin-top: 1.5rem; color: #475569; font-size: 0.75rem; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <div class="header-row">
+        <div class="pulse-dot"></div>
+        <h1>Lambda Architecture</h1>
+      </div>
+      <p class="subtitle">Reverse proxy and passive TCP observation in one process</p>
+    </div>
+
+    <div class="diagram-container">
+      <svg viewBox="0 0 1100 760" role="img" aria-label="Lambda system architecture">
+        <defs>
+          <marker id="arrowhead" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+            <polygon points="0 0, 10 3.5, 0 7" fill="#64748b" />
+          </marker>
+          <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+            <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#1e293b" stroke-width="0.5" />
+          </pattern>
+        </defs>
+        <rect width="100%" height="100%" fill="url(#grid)" />
+
+        <!-- Boundaries -->
+        <rect x="180" y="60" width="760" height="430" rx="12" fill="rgba(251,191,36,0.04)" stroke="#fbbf24" stroke-width="1" stroke-dasharray="8,4" />
+        <text x="194" y="80" fill="#fbbf24" font-size="10" font-weight="600">Lambda host / proxy process</text>
+        <rect x="300" y="250" width="420" height="150" rx="10" fill="transparent" stroke="#22d3ee" stroke-width="1" stroke-dasharray="4,4" />
+        <text x="310" y="266" fill="#22d3ee" font-size="8">L7 request plane</text>
+        <rect x="210" y="340" width="690" height="120" rx="10" fill="transparent" stroke="#34d399" stroke-width="1" stroke-dasharray="4,4" />
+        <text x="220" y="356" fill="#34d399" font-size="8">L4 passive observation plane</text>
+
+        <!-- Edges first so boxes mask them -->
+        <line x1="70" y1="300" x2="208" y2="300" stroke="#22d3ee" stroke-width="1.5" marker-end="url(#arrowhead)" />
+        <text x="139" y="294" fill="#94a3b8" font-size="9" text-anchor="middle">HTTP :8080</text>
+        <path d="M 70 180 L 150 180 Q 170 180 170 200 L 170 250 Q 170 270 190 270" fill="none" stroke="#fb7185" stroke-width="1.5" stroke-dasharray="5,5" marker-end="url(#arrowhead)" />
+        <text x="120" y="172" fill="#fb7185" font-size="8">TLS :8443 + SNI</text>
+        <line x1="425" y1="300" x2="498" y2="300" stroke="#22d3ee" stroke-width="1.5" marker-end="url(#arrowhead)" />
+        <line x1="608" y1="300" x2="690" y2="300" stroke="#22d3ee" stroke-width="1.5" marker-end="url(#arrowhead)" />
+        <text x="649" y="294" fill="#94a3b8" font-size="9" text-anchor="middle">round-robin</text>
+        <line x1="350" y1="450" x2="498" y2="450" stroke="#34d399" stroke-width="1.5" marker-end="url(#arrowhead)" />
+        <line x1="608" y1="425" x2="720" y2="425" stroke="#a78bfa" stroke-width="1.5" marker-end="url(#arrowhead)" />
+        <path d="M 720 425 L 720 520 Q 720 540 740 540 L 820 540" fill="none" stroke="#a78bfa" stroke-width="1.5" marker-end="url(#arrowhead)" />
+        <path d="M 500 355 L 500 390 Q 500 405 520 405 L 820 405 Q 840 405 840 425" fill="none" stroke="#22d3ee" stroke-width="1.5" marker-end="url(#arrowhead)" />
+        <line x1="840" y1="470" x2="840" y2="540" stroke="#fb923c" stroke-width="1.5" marker-end="url(#arrowhead)" />
+        <line x1="880" y1="590" x2="880" y2="640" stroke="#22d3ee" stroke-width="1.5" marker-end="url(#arrowhead)" />
+
+        <!-- External -->
+        <rect x="30" y="260" width="40" height="80" rx="6" fill="#0f172a" />
+        <rect x="30" y="260" width="40" height="80" rx="6" fill="rgba(30,41,59,0.5)" stroke="#94a3b8" stroke-width="1.5" />
+        <text x="50" y="295" fill="white" font-size="11" font-weight="600" text-anchor="middle">Client</text>
+        <text x="50" y="312" fill="#94a3b8" font-size="8" text-anchor="middle">load gen</text>
+
+        <rect x="30" y="140" width="40" height="80" rx="6" fill="#0f172a" />
+        <rect x="30" y="140" width="40" height="80" rx="6" fill="rgba(136,19,55,0.4)" stroke="#fb7185" stroke-width="1.5" />
+        <text x="50" y="175" fill="white" font-size="11" font-weight="600" text-anchor="middle">TLS</text>
+        <text x="50" y="192" fill="#94a3b8" font-size="8" text-anchor="middle">SNI</text>
+
+        <!-- L7 components -->
+        <rect x="208" y="270" width="100" height="60" rx="6" fill="#0f172a" />
+        <rect x="208" y="270" width="100" height="60" rx="6" fill="rgba(8,51,68,0.4)" stroke="#22d3ee" stroke-width="1.5" />
+        <text x="258" y="294" fill="white" font-size="11" font-weight="600" text-anchor="middle">Proxy</text>
+        <text x="258" y="312" fill="#94a3b8" font-size="8" text-anchor="middle">HTTP server</text>
+
+        <rect x="498" y="270" width="110" height="60" rx="6" fill="#0f172a" />
+        <rect x="498" y="270" width="110" height="60" rx="6" fill="rgba(8,51,68,0.4)" stroke="#22d3ee" stroke-width="1.5" />
+        <text x="553" y="294" fill="white" font-size="11" font-weight="600" text-anchor="middle">Router + pool</text>
+        <text x="553" y="312" fill="#94a3b8" font-size="8" text-anchor="middle">per-group RR</text>
+
+        <rect x="690" y="260" width="55" height="80" rx="6" fill="#0f172a" />
+        <rect x="690" y="260" width="55" height="80" rx="6" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5" />
+        <text x="717" y="292" fill="white" font-size="10" font-weight="600" text-anchor="middle">Stubs</text>
+        <text x="717" y="309" fill="#94a3b8" font-size="8" text-anchor="middle">1..N</text>
+        <text x="717" y="326" fill="#34d399" font-size="7" text-anchor="middle">upstreams</text>
+
+        <!-- L4 components -->
+        <rect x="210" y="420" width="40" height="60" rx="6" fill="#0f172a" />
+        <rect x="210" y="420" width="40" height="60" rx="6" fill="rgba(30,41,59,0.5)" stroke="#94a3b8" stroke-width="1.5" />
+        <text x="230" y="450" fill="white" font-size="10" font-weight="600" text-anchor="middle">NIC</text>
+
+        <rect x="350" y="420" width="148" height="60" rx="6" fill="#0f172a" />
+        <rect x="350" y="420" width="148" height="60" rx="6" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5" />
+        <text x="424" y="444" fill="white" font-size="10" font-weight="600" text-anchor="middle">Capture + parser</text>
+        <text x="424" y="462" fill="#94a3b8" font-size="8" text-anchor="middle">libpcap → TCP decode</text>
+
+        <rect x="720" y="385" width="120" height="80" rx="6" fill="#0f172a" />
+        <rect x="720" y="385" width="120" height="80" rx="6" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5" />
+        <text x="780" y="408" fill="white" font-size="10" font-weight="600" text-anchor="middle">Analysers</text>
+        <text x="780" y="424" fill="#94a3b8" font-size="8" text-anchor="middle">handshake · RTT</text>
+        <text x="780" y="438" fill="#94a3b8" font-size="8" text-anchor="middle">retransmit · state</text>
+        <text x="780" y="452" fill="#94a3b8" font-size="8" text-anchor="middle">reassembly · anomaly</text>
+
+        <rect x="780" y="480" width="120" height="50" rx="6" fill="#0f172a" />
+        <rect x="780" y="480" width="120" height="50" rx="6" fill="rgba(76,29,149,0.4)" stroke="#a78bfa" stroke-width="1.5" />
+        <text x="840" y="503" fill="white" font-size="10" font-weight="600" text-anchor="middle">PCAP writer</text>
+        <text x="840" y="519" fill="#94a3b8" font-size="8" text-anchor="middle">exportable capture</text>
+
+        <rect x="820" y="540" width="120" height="50" rx="6" fill="#0f172a" />
+        <rect x="820" y="540" width="120" height="50" rx="6" fill="rgba(251,146,60,0.3)" stroke="#fb923c" stroke-width="1.5" />
+        <text x="880" y="563" fill="white" font-size="10" font-weight="600" text-anchor="middle">Redis bus</text>
+        <text x="880" y="579" fill="#94a3b8" font-size="8" text-anchor="middle">capped history</text>
+
+        <rect x="820" y="640" width="120" height="60" rx="6" fill="#0f172a" />
+        <rect x="820" y="640" width="120" height="60" rx="6" fill="rgba(8,51,68,0.4)" stroke="#22d3ee" stroke-width="1.5" />
+        <text x="880" y="665" fill="white" font-size="11" font-weight="600" text-anchor="middle">Dashboard</text>
+        <text x="880" y="683" fill="#94a3b8" font-size="8" text-anchor="middle">Next.js + WebSocket</text>
+
+        <!-- Legend -->
+        <text x="180" y="540" fill="white" font-size="10" font-weight="600">Legend</text>
+        <rect x="180" y="552" width="16" height="10" rx="2" fill="rgba(8,51,68,0.4)" stroke="#22d3ee" stroke-width="1" />
+        <text x="204" y="560" fill="#94a3b8" font-size="8">L7 request plane</text>
+        <rect x="180" y="570" width="16" height="10" rx="2" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1" />
+        <text x="204" y="578" fill="#94a3b8" font-size="8">L4 observation plane</text>
+        <rect x="180" y="588" width="16" height="10" rx="2" fill="rgba(76,29,149,0.4)" stroke="#a78bfa" stroke-width="1" />
+        <text x="204" y="596" fill="#94a3b8" font-size="8">Capture artifact</text>
+        <rect x="180" y="606" width="16" height="10" rx="2" fill="rgba(251,146,60,0.3)" stroke="#fb923c" stroke-width="1" />
+        <text x="204" y="614" fill="#94a3b8" font-size="8">Message bus</text>
+        <line x1="180" y1="630" x2="196" y2="630" stroke="#fb7185" stroke-width="1.5" stroke-dasharray="3,3" />
+        <text x="204" y="633" fill="#94a3b8" font-size="8">TLS / optional path</text>
+      </svg>
+    </div>
+
+    <div class="cards">
+      <div class="card">
+        <div class="card-header"><div class="card-dot cyan"></div><h3>Request plane</h3></div>
+        <ul>
+          <li>• Plaintext :8080, TLS :8443</li>
+          <li>• Prefix routing + round-robin</li>
+          <li>• Frame logs and slowloris timers</li>
+          <li>• Trace ID links HTTP to TCP</li>
+        </ul>
+      </div>
+      <div class="card">
+        <div class="card-header"><div class="card-dot emerald"></div><h3>Observation plane</h3></div>
+        <ul>
+          <li>• Physical NIC capture only</li>
+          <li>• Pure analysers, no traffic changes</li>
+          <li>• Bounded sliding windows</li>
+          <li>• Replayable from saved pcaps</li>
+        </ul>
+      </div>
+      <div class="card">
+        <div class="card-header"><div class="card-dot violet"></div><h3>Publishing</h3></div>
+        <ul>
+          <li>• Separate Redis channels per event kind</li>
+          <li>• LPUSH + LTRIM capped history</li>
+          <li>• WebSocket backfill on connect</li>
+          <li>• No database in v1</li>
+        </ul>
+      </div>
+    </div>
+
+    <p class="footer">Lambda • reverse proxy + passive TCP observability • generated from the documented system design</p>
+  </div>
+</body>
+</html>

@@ -1,4 +1,4 @@
-import type { FrameEvent, FrameTlsMode, RetransmitEvent, SlowlorisEvent, RttEstimateEvent, SniRouteEvent, TcpMetadataEvent, TcpStateEvent } from 'shared-types';
+import type { AnomalyEvent, FrameEvent, FrameTlsMode, ReassemblyEvent, RetransmitEvent, SlowlorisEvent, RttEstimateEvent, SniRouteEvent, TcpMetadataEvent, TcpStateEvent } from 'shared-types';
 
 /**
  * WebSocket payloads cross the wire as JSON and may come from a proxy running
@@ -265,6 +265,87 @@ export function parseSlowlorisEvent(payload: unknown): SlowlorisEvent | null {
     elapsedMs: payload['elapsedMs'] as number,
     bytesReceived: payload['bytesReceived'] as number,
     timestamp: payload['timestamp'] as number,
+    traceId: hasString(payload, 'traceId') ? (payload['traceId'] as string) : undefined,
+    path: hasString(payload, 'path') ? (payload['path'] as string) : undefined,
+  };
+}
+
+function isFiniteNumberArray(value: unknown): value is number[] {
+  return Array.isArray(value) && value.every(isFiniteNumber);
+}
+
+export function parseAnomalyEvent(payload: unknown): AnomalyEvent | null {
+  if (!isRecord(payload)) return null;
+  const kind = payload['kind'];
+  const scope = payload['scope'];
+  if (
+    (kind !== 'port-scan' && kind !== 'syn-flood' && kind !== 'rst-flood') ||
+    (scope !== 'source' && scope !== 'aggregate') ||
+    !hasString(payload, 'source') ||
+    !hasString(payload, 'destination') ||
+    !isFiniteNumber(payload['timestamp']) ||
+    !isFiniteNumber(payload['windowMs']) ||
+    !isFiniteNumber(payload['synCount']) ||
+    !isFiniteNumber(payload['synRate']) ||
+    !isFiniteNumber(payload['completedCount']) ||
+    !isFiniteNumber(payload['unansweredCount']) ||
+    !isFiniteNumber(payload['unansweredRatio']) ||
+    !isFiniteNumber(payload['completionRatio']) ||
+    !isFiniteNumber(payload['distinctPorts']) ||
+    !isFiniteNumberArray(payload['ports']) ||
+    !isFiniteNumber(payload['rstCount']) ||
+    !isFiniteNumber(payload['rstRate']) ||
+    !isFiniteNumber(payload['establishedRsts'])
+  ) {
+    return null;
+  }
+  return {
+    kind,
+    scope,
+    source: payload['source'] as string,
+    destination: payload['destination'] as string,
+    timestamp: payload['timestamp'] as number,
+    windowMs: payload['windowMs'] as number,
+    synCount: payload['synCount'] as number,
+    synRate: payload['synRate'] as number,
+    completedCount: payload['completedCount'] as number,
+    unansweredCount: payload['unansweredCount'] as number,
+    unansweredRatio: payload['unansweredRatio'] as number,
+    completionRatio: payload['completionRatio'] as number,
+    distinctPorts: payload['distinctPorts'] as number,
+    ports: payload['ports'],
+    rstCount: payload['rstCount'] as number,
+    rstRate: payload['rstRate'] as number,
+    establishedRsts: payload['establishedRsts'] as number,
+  };
+}
+
+export function parseReassemblyEvent(payload: unknown): ReassemblyEvent | null {
+  if (!isRecord(payload)) return null;
+  const kind = payload['kind'];
+  if (
+    (kind !== 'gap-opened' &&
+      kind !== 'gap-filled' &&
+      kind !== 'gap-abandoned' &&
+      kind !== 'bytes-reassembled' &&
+      kind !== 'sack-gap') ||
+    !hasString(payload, 'connectionId') ||
+    !hasString(payload, 'from') ||
+    !isFiniteNumber(payload['timestamp']) ||
+    !isFiniteNumber(payload['seq']) ||
+    !isFiniteNumber(payload['end']) ||
+    !isFiniteNumber(payload['bytes'])
+  ) {
+    return null;
+  }
+  return {
+    kind,
+    connectionId: payload['connectionId'] as string,
+    from: payload['from'] as string,
+    timestamp: payload['timestamp'] as number,
+    seq: payload['seq'] as number,
+    end: payload['end'] as number,
+    bytes: payload['bytes'] as number,
     traceId: hasString(payload, 'traceId') ? (payload['traceId'] as string) : undefined,
     path: hasString(payload, 'path') ? (payload['path'] as string) : undefined,
   };

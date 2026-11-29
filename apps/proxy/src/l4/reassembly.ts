@@ -1,24 +1,7 @@
 import { seqDiff } from 'shared-types';
-import type { ParsedPacket } from 'shared-types';
+import type { ParsedPacket, ReassemblyEvent } from 'shared-types';
 
-export type ReassemblyEventKind =
-  | 'gap-opened'
-  | 'gap-filled'
-  | 'gap-abandoned'
-  | 'bytes-reassembled'
-  | 'sack-gap';
-
-export interface ReassemblyEvent {
-  connectionId: string;
-  from: string;
-  kind: ReassemblyEventKind;
-  timestamp: number;
-  seq: number;
-  end: number;
-  bytes: number;
-  traceId?: string;
-  path?: string;
-}
+export type { ReassemblyEvent, ReassemblyEventKind } from 'shared-types';
 
 interface Segment {
   seq: number;

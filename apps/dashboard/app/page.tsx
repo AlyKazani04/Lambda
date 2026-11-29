@@ -2,15 +2,17 @@
 
 import { useEffect, useState, type CSSProperties } from 'react';
 
-import { SNI_ROUTE_CHANNEL, type FrameEvent, type RetransmitEvent, type SlowlorisEvent, type RttEstimateEvent, type SniRouteEvent, type TcpMetadataEvent, type TcpStateEvent } from 'shared-types';
+import { ANOMALY_CHANNEL, REASSEMBLY_CHANNEL, SNI_ROUTE_CHANNEL, type AnomalyEvent, type FrameEvent, type ReassemblyEvent, type RetransmitEvent, type SlowlorisEvent, type RttEstimateEvent, type SniRouteEvent, type TcpMetadataEvent, type TcpStateEvent } from 'shared-types';
 
-import { parseFrameEvent, parseRetransmitEvent, parseRttEvent, parseSlowlorisEvent, parseSniRouteEvent, parseTcpEvent, parseTcpStateEvent } from '../lib/stream';
+import { parseAnomalyEvent, parseFrameEvent, parseReassemblyEvent, parseRetransmitEvent, parseRttEvent, parseSlowlorisEvent, parseSniRouteEvent, parseTcpEvent, parseTcpStateEvent } from '../lib/stream';
 import { useServices } from '../lib/use-services';
 
 import Frames from './components/frames';
+import Anomalies from './components/anomalies';
 import Connections from './components/connections';
 import Rtt from './components/rtt';
 import Retransmits from './components/retransmits';
+import Reassembly from './components/reassembly';
 import Slowloris from './components/slowloris';
 import SniRoutes from './components/sni-routes';
 import Overview from './components/overview';
@@ -24,7 +26,7 @@ interface StreamMessage {
 
 const MAX_ROWS = 200;
 
-type BuiltinView = 'overview' | 'frames' | 'tcp' | 'connections' | 'rtt' | 'retransmits' | 'slowloris' | 'sni-routes';
+type BuiltinView = 'overview' | 'frames' | 'tcp' | 'connections' | 'rtt' | 'retransmits' | 'slowloris' | 'sni-routes' | 'anomalies' | 'reassembly';
 
 function sidebarButtonStyle(active: boolean): CSSProperties {
   return {
@@ -52,6 +54,8 @@ export default function Home() {
   const [retransmitEvents, setRetransmitEvents] = useState<RetransmitEvent[]>([]);
   const [slowlorisEvents, setSlowlorisEvents] = useState<SlowlorisEvent[]>([]);
   const [sniRoutes, setSniRoutes] = useState<SniRouteEvent[]>([]);
+  const [anomalies, setAnomalies] = useState<AnomalyEvent[]>([]);
+  const [reassembly, setReassembly] = useState<ReassemblyEvent[]>([]);
   const [connected, setConnected] = useState(false);
 
   useEffect(() => {
@@ -101,6 +105,14 @@ export default function Home() {
         const event = parseSniRouteEvent(message.payload);
         if (event === null) return;
         setSniRoutes((prev) => [event, ...prev].slice(0, MAX_ROWS));
+      } else if (message.channel === ANOMALY_CHANNEL) {
+        const event = parseAnomalyEvent(message.payload);
+        if (event === null) return;
+        setAnomalies((prev) => [event, ...prev].slice(0, MAX_ROWS));
+      } else if (message.channel === REASSEMBLY_CHANNEL) {
+        const event = parseReassemblyEvent(message.payload);
+        if (event === null) return;
+        setReassembly((prev) => [event, ...prev].slice(0, MAX_ROWS));
       }
     };
 
@@ -116,6 +128,8 @@ export default function Home() {
     { id: 'retransmits', label: 'Retransmits' },
     { id: 'slowloris', label: 'Slowloris' },
     { id: 'sni-routes', label: 'SNI Routes' },
+    { id: 'anomalies', label: 'Anomalies' },
+    { id: 'reassembly', label: 'Reassembly' },
   ];
 
   const activeService =
@@ -126,7 +140,9 @@ export default function Home() {
     view === 'rtt' ||
     view === 'retransmits' ||
     view === 'slowloris' ||
-    view === 'sni-routes'
+    view === 'sni-routes' ||
+    view === 'anomalies' ||
+    view === 'reassembly'
       ? null
       : view;
 
@@ -191,6 +207,8 @@ export default function Home() {
         {view === 'retransmits' && <Retransmits events={retransmitEvents} />}
         {view === 'slowloris' && <Slowloris events={slowlorisEvents} />}
         {view === 'sni-routes' && <SniRoutes events={sniRoutes} />}
+        {view === 'anomalies' && <Anomalies events={anomalies} />}
+        {view === 'reassembly' && <Reassembly events={reassembly} />}
         {activeService !== null && <ServiceDetail name={activeService} />}
       </main>
     </div>
