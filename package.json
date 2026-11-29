@@ -9,6 +9,7 @@
     "infra:logs": "docker compose logs -f",
     "stack:up": "./up.sh",
     "stack:down": "./down.sh",
+    "demo": "./demo.sh",
     "test:harness": "node --test tools/harness.test.mjs",
     "typecheck": "pnpm -r typecheck",
     "build": "pnpm -r build",
