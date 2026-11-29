@@ -10,6 +10,8 @@ import { parsePacket } from '../apps/proxy/src/l4/packet-parser.js';
 import { createFrameBus } from '../apps/proxy/src/bus/redis.js';
 import { AnomalyAnalyser } from '../apps/proxy/src/l4/anomaly.js';
 import type { AnomalyEvent } from '../packages/shared-types/src/anomaly.js';
+import { createEventSink } from './event-sink.js';
+import { discoverRedis } from './discover-redis.js';
 
 export interface PcapPacket {
   bytes: Buffer;
@@ -121,7 +123,8 @@ export function replayPcap(buffer: Buffer, options: ReplayOptions): ReplayResult
 }
 
 export async function connectAnomalyBus() {
-  const redisUrl = (process.env.REDIS_URL ?? '').trim();
+  const configuredRedis = (process.env.REDIS_URL ?? '').trim();
+  const redisUrl = configuredRedis === '' ? await discoverRedis() : configuredRedis;
   if (redisUrl === '') return null;
   const bus = createFrameBus({ url: redisUrl, historyLimit: 10_000 });
   let timer: NodeJS.Timeout | undefined;
@@ -145,9 +148,14 @@ if (import.meta.url === invoked) {
   }
   const buffer = readFileSync(path);
   const bus = await connectAnomalyBus();
+  const sink = createEventSink();
   replayPcap(buffer, {
     path,
-    publish: (event) => bus?.publishAnomaly(event),
+    publish: (event) => {
+      bus?.publishAnomaly(event);
+      sink.publish('anomaly', event);
+    },
   });
+  await sink.close();
   await bus?.close();
 }

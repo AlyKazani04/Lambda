@@ -113,8 +113,9 @@ not a dashboard panel.
 | `./up.sh` / `./down.sh` | Full-stack harness: preflight, healthchecks, collector URLs, netem, teardown. |
 | `pnpm stack:up` / `pnpm stack:down` | Aliases for `./up.sh` and `./down.sh`. |
 | `pnpm test:harness` | Unit-test the harness and both `capture-check.sh` outcomes. |
-| `node stress-test/dist/index.js` | Load generator; pass `--target http://<laptop-a>:8080` on the second laptop. |
+| `node stress-test/dist/index.js` | Load generator; pass `--target http://<laptop-a>:8080` on the second laptop and `--collector http://<laptop-a>:3000/api` to ship reports. |
 | `tools/handshake-replay.sh` | Replay a pcap through the B3 handshake path without capture privileges. |
+| `tools/tcp-replay.sh` | Replay a pcap through the parser and publish L4 metadata to the dashboard TCP tab. |
 | `tools/state-replay.sh` | Replay a pcap through the B6 TCP state machine. |
 | `tools/rtt-replay.sh` | Replay a pcap through the B5 RTT estimator. |
 | `tools/retransmit-replay.sh` | Replay a pcap through B4 retransmission detection. |
@@ -123,10 +124,46 @@ not a dashboard panel.
 | `tools/validate-parser.sh` | Differential parser validation against tshark; see [docs/parser-validation.md](./parser-validation.md). |
 | `pnpm --filter proxy exec tsx ../../tools/pcap-selftest.ts` / `tools/pcap-verify.sh` | Write and verify a synthetic pcap without a capture device. |
 | `tools/netem-up.sh` / `tools/netem-down.sh` | Apply/remove link shaping on the physical NIC. |
-| `tools/generate-certs.sh` | Create local TLS material for A8; keys are gitignored. |
+| `tools/generate-certs.sh` | Create local TLS material for A8; keys are gitignored. Set `CERT_DIR` to write elsewhere. |
+| `./demo.sh` / `pnpm demo` | Menu-driven walkthrough of every demo scenario; Up/Down and Enter to select. |
 
-Replay tools accept a pcap path and need no root privileges. Set `REDIS_URL` to
-publish their events into the dashboard. Full verification recipes belong to
+For an evaluator, start with `./demo.sh`. It lists the available scenarios,
+checks prerequisites (stack, build, certificates), runs the selected one and
+prints what to look at. The TLS scenario writes certificates to a temporary
+directory so a root-owned `certs/` cannot block it.
+
+Every scenario runs against the existing Compose network; none of them needs a
+new container, a host Redis listener, a dashboard rebuild, or sudo. The demo
+resolves its endpoints at startup: it tries `127.0.0.1`, `TAILSCALE_IP` (or
+`tailscale ip -4`), then the detected LAN IP, and prints the proxy/dashboard
+URLs it selected. `./up.sh --remote` publishes only on the Tailscale IP, so the
+demo follows that address automatically; `./up.sh --lan` publishes on
+`0.0.0.0` and loopback still works. Override with `DEMO_PROXY_URL` and
+`DEMO_DASHBOARD_URL` when needed.
+
+The slowloris scenario attacks the resolved proxy address with a 16s header
+interval, just above its 15s default `SLOWLORIS_HEADERS_MS`, so the real proxy
+publishes the kill event to the same Redis channels the dashboard reads. A
+trickle control run at 200ms is not killed: once it survives past the threshold,
+the proxy logs one `slowloris phase=headers reason=progress_rearmed` line per
+connection. That is a benign progress event, not a timeout, so it appears in the
+proxy log rather than the Slowloris dashboard tab.
+
+Replay scenarios publish directly to the Compose Redis from the host. Redis is
+`expose`-only, so the tools discover it on the local Docker bridge (for example
+`172.18.0.2:6379`) by scanning the first addresses of `docker0`/`br-*` and
+`127.0.0.1`. Set `REDIS_URL` to override discovery. The optional
+`POST /api/demo-events` route is retained for setups where direct Redis access
+is blocked; it needs a dashboard rebuild before it exists in a running stack,
+so the demo does not use it by default. Set `DEMO_EVENT_URL` to opt in.
+Handshake replay, TLS wire verification and parser validation remain
+console-only; the menu says so explicitly. Load reports are no longer a logging
+sink: the demo passes `--collector <dashboard>/api`, the dashboard publishes
+them to the `load` channel, shows the latest run on Overview, and writes a
+headline line to the container log. Rebuild the dashboard image to pick this up
+in a running Compose stack.
+
+Full verification recipes belong to
 [docs/l4-pipeline.md](./l4-pipeline.md),
 [docs/parser-validation.md](./parser-validation.md) and
 [docs/a8-tls-verification.md](./a8-tls-verification.md).
@@ -201,8 +238,10 @@ acceptance checklist are in [docs/cross-machine-runbook.md](./cross-machine-runb
 - **Default target.** The load generator defaults to `http://127.0.0.1:3001`
   (the stub). On B with a blank `--target` it aims at B's own loopback and
   reports 100% transport errors within seconds. Always pass
-  `--target http://<laptop-a>:8080`. Set `--collector` as well, or the clock
-  offset is `unavailable` and no aggregates are shipped.
+  `--target http://<laptop-a>:8080`. Set
+  `--collector http://<laptop-a>:3000/api` as well; the base URL must expose
+  `/time` and `/aggregates`, so the bare dashboard root returns 404s. Without a
+  collector the clock offset is `unavailable` and no aggregates are shipped.
 - **Exposing the proxy.** The base compose file binds `:8080` and `:3000` to
   `127.0.0.1`. Use `./up.sh --remote` with `compose.tailscale.yml` (Tailscale
   IP) or `./up.sh --lan` with `compose.lan-harness.yml` (`0.0.0.0`); the

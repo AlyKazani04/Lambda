@@ -7,6 +7,8 @@ import { readFileSync } from 'node:fs';
 import { parsePacket } from '../apps/proxy/src/l4/packet-parser.js';
 import { RetransmitAnalyser } from '../apps/proxy/src/l4/retransmit.js';
 import { createFrameBus } from '../apps/proxy/src/bus/redis.js';
+import { createEventSink } from './event-sink.js';
+import { discoverRedis } from './discover-redis.js';
 
 const path = process.argv[2];
 if (path === undefined) {
@@ -27,8 +29,10 @@ const readU32 = (offset: number): number =>
   isLittleEndian ? buffer.readUInt32LE(offset) : buffer.readUInt32BE(offset);
 const unitsPerSecond = isNanosecond ? 1_000_000_000 : 1_000_000;
 
-const redisUrl = (process.env.REDIS_URL ?? '').trim();
+const configuredRedis = (process.env.REDIS_URL ?? '').trim();
+const redisUrl = configuredRedis === '' ? await discoverRedis() : configuredRedis;
 const bus = redisUrl === '' ? null : createFrameBus({ url: redisUrl, historyLimit: 10_000 });
+const sink = createEventSink();
 if (bus !== null) {
   await Promise.race([
     bus.ready(),
@@ -45,6 +49,7 @@ const analyser = new RetransmitAnalyser({
         `rate=${(event.rate * 100).toFixed(2)}%`,
     );
     bus?.publishRetransmit(event);
+    sink.publish('retransmit', event);
   },
 });
 
@@ -82,4 +87,5 @@ console.log(
   `replay ${path}: parsed=${parsed} skipped=${skipped} segments=${snapshot.segments} ` +
     `retransmits=${snapshot.retransmits} globalRate=${(snapshot.globalRate * 100).toFixed(2)}%`,
 );
+await sink.close();
 await bus?.close();

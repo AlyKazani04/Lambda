@@ -41,6 +41,12 @@ const slowloris = createSlowlorisWatchdog({
     );
     bus.publishSlowloris(event);
   },
+  onProgress: (event) => {
+    console.log(
+      `slowloris phase=${event.phase} reason=${event.reason} client=${event.client} ` +
+        `elapsed=${event.elapsedMs}ms bytes=${event.bytesReceived}`,
+    );
+  },
 });
 
 const pools = await createPools(config);

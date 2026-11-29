@@ -12,6 +12,8 @@ import { readFileSync } from 'node:fs';
 import { parsePacket } from '../apps/proxy/src/l4/packet-parser.js';
 import { TcpStateMachine } from '../apps/proxy/src/l4/state-machine.js';
 import { createFrameBus } from '../apps/proxy/src/bus/redis.js';
+import { createEventSink } from './event-sink.js';
+import { discoverRedis } from './discover-redis.js';
 
 const path = process.argv[2];
 if (path === undefined) {
@@ -32,8 +34,10 @@ const readU32 = (offset: number): number =>
   isLittleEndian ? buffer.readUInt32LE(offset) : buffer.readUInt32BE(offset);
 const unitsPerSecond = isNanosecond ? 1_000_000_000 : 1_000_000;
 
-const redisUrl = (process.env.REDIS_URL ?? '').trim();
+const configuredRedis = (process.env.REDIS_URL ?? '').trim();
+const redisUrl = configuredRedis === '' ? await discoverRedis() : configuredRedis;
 const bus = redisUrl === '' ? null : createFrameBus({ url: redisUrl, historyLimit: 10_000 });
+const sink = createEventSink();
 if (bus !== null) {
   await Promise.race([
     bus.ready(),
@@ -47,6 +51,7 @@ const machine = new TcpStateMachine({
       `${event.connectionId} ${event.state} t=${event.timestamp} rst=${event.rstCount}`,
     );
     bus?.publishTcpState(event);
+    sink.publish('tcp-state', event);
   },
 });
 
@@ -84,4 +89,5 @@ console.log(
   `replay ${path}: parsed=${parsed} skipped=${skipped} ` +
     `connections=${snapshot.size} rst=${machine.rstCount}`,
 );
+await sink.close();
 await bus?.close();

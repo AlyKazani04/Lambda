@@ -19,9 +19,19 @@ export interface SlowlorisThresholds {
   idleMs: number;
 }
 
+export interface SlowlorisProgressEvent {
+  phase: SlowlorisPhase;
+  reason: 'progress_rearmed';
+  client: string;
+  elapsedMs: number;
+  bytesReceived: number;
+  timestamp: number;
+}
+
 export interface SlowlorisOptions {
   thresholds: SlowlorisThresholds;
   onTimeout: (event: SlowlorisEvent) => void;
+  onProgress?: (event: SlowlorisProgressEvent) => void;
   /** Injectable for deterministic tests; production uses the real timer. */
   now?: () => number;
   setTimer?: (fn: () => void, ms: number) => unknown;
@@ -32,6 +42,8 @@ interface ConnectionState {
   socket: Socket;
   phase: SlowlorisPhase;
   phaseBytes: number;
+  phaseStartedAt: number;
+  progressLogged: boolean;
   lastProgressAt: number;
   timer: unknown;
   armed: boolean;
@@ -89,6 +101,8 @@ export function createSlowlorisWatchdog(options: SlowlorisOptions): SlowlorisWat
     if (state.disposed) return;
     state.phase = phase;
     state.phaseBytes = 0;
+    state.phaseStartedAt = now();
+    state.progressLogged = false;
     state.lastProgressAt = now();
     arm(state);
   }
@@ -118,6 +132,8 @@ export function createSlowlorisWatchdog(options: SlowlorisOptions): SlowlorisWat
         socket,
         phase: 'ttfb',
         phaseBytes: 0,
+        phaseStartedAt: now(),
+        progressLogged: false,
         lastProgressAt: now(),
         timer: undefined,
         armed: false,
@@ -130,6 +146,21 @@ export function createSlowlorisWatchdog(options: SlowlorisOptions): SlowlorisWat
       // here — that would change backpressure for every request.
       socket.on('data', (chunk: Buffer) => {
         if (state.disposed) return;
+        if (
+          options.onProgress !== undefined &&
+          !state.progressLogged &&
+          now() - state.phaseStartedAt > thresholdFor(state.phase)
+        ) {
+          state.progressLogged = true;
+          options.onProgress({
+            phase: state.phase,
+            reason: 'progress_rearmed',
+            client: `${state.socket.remoteAddress ?? ''}:${state.socket.remotePort ?? 0}`,
+            elapsedMs: now() - state.phaseStartedAt,
+            bytesReceived: state.phaseBytes + chunk.length,
+            timestamp: now(),
+          });
+        }
         state.phaseBytes += chunk.length;
         state.lastProgressAt = now();
         if (state.phase === 'ttfb') enterPhase(state, 'headers');

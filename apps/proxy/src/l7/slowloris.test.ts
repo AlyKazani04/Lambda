@@ -110,7 +110,39 @@ test('ttfb timeout fires with a reason and destroys the socket', () => {
   assert.equal(h.socket.destroyed, true);
 });
 
-test('a trickling client resets the headers timer and is not killed', () => {
+test('a trickle that survives past the header threshold logs progress once', () => {
+  const clock = new FakeClock();
+  const socket = new FakeSocket();
+  const progress: Array<{ phase: string; reason: string; elapsedMs: number; bytesReceived: number }> = [];
+  const watchdog = createSlowlorisWatchdog({
+    thresholds: THRESHOLDS,
+    onTimeout: () => undefined,
+    onProgress: (event) => progress.push(event),
+    now: () => clock.now,
+    setTimer: clock.set,
+    clearTimer: clock.clear,
+  });
+  watchdog.observeConnection(socket as unknown as Socket);
+
+  socket.emit('data', Buffer.alloc(40));
+  clock.advance(150);
+  socket.emit('data', Buffer.alloc(5));
+  assert.equal(progress.length, 0, 'progress below the threshold is not a trickle');
+
+  clock.advance(150);
+  socket.emit('data', Buffer.alloc(5));
+  assert.equal(progress.length, 1);
+  assert.equal(progress[0]?.phase, 'headers');
+  assert.equal(progress[0]?.reason, 'progress_rearmed');
+  assert.equal(progress[0]?.elapsedMs, 300);
+  assert.equal(progress[0]?.bytesReceived, 10, 'bytes are counted from the current phase');
+
+  clock.advance(150);
+  socket.emit('data', Buffer.alloc(5));
+  assert.equal(progress.length, 1, 'one progress line per connection');
+});
+
+test('trickle control resets the headers timer and is not killed', () => {
   const h = harness();
   bytes(h, 40);
   h.clock.advance(150);

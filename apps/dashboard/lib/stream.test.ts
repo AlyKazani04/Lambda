@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { parseAnomalyEvent, parseFrameEvent, parseReassemblyEvent, parseRetransmitEvent, parseRttEvent, parseSlowlorisEvent, parseSniRouteEvent, parseTcpEvent } from './stream.js';
+import { parseAnomalyEvent, parseFrameEvent, parseLoadEvent, parseReassemblyEvent, parseRetransmitEvent, parseRttEvent, parseSlowlorisEvent, parseSniRouteEvent, parseTcpEvent } from './stream.js';
 
 const frame = {
   traceId: 'abc',
@@ -221,4 +221,42 @@ test('accepts well-formed reassembly events and rejects malformed ones', () => {
   assert.equal(parseReassemblyEvent({ ...reassembly, kind: 'bogus' }), null);
   assert.equal(parseReassemblyEvent({ ...reassembly, seq: '1000' }), null);
   assert.equal(parseReassemblyEvent({ ...reassembly, bytes: undefined }), null);
+});
+
+const loadReport = {
+  phase: 'final',
+  label: 'demo-load',
+  target: 'http://127.0.0.1:8080',
+  startedAt: '2026-11-29T10:17:00.000Z',
+  requests: 437,
+  ok: 432,
+  errors: 5,
+  errorRate: 1.14,
+  requestsPerSecond: 218.5,
+  bytesIn: 12_724_019,
+  bytesOut: 113_680,
+  clockOffsetMs: 0.5,
+  latency: {
+    count: 437,
+    minUs: 5_050,
+    meanUs: 66_690,
+    p50Us: 27_000,
+    p90Us: 265_000,
+    p99Us: 295_000,
+    maxUs: 470_000,
+  },
+};
+
+test('accepts well-formed load reports and rejects malformed ones', () => {
+  assert.deepEqual(parseLoadEvent(loadReport), loadReport);
+  assert.deepEqual(parseLoadEvent({ ...loadReport, phase: 'progress' }), {
+    ...loadReport,
+    phase: 'progress',
+  });
+  assert.equal(parseLoadEvent(null), null);
+  assert.equal(parseLoadEvent({ ...loadReport, phase: 'bogus' }), null);
+  assert.equal(parseLoadEvent({ ...loadReport, label: 42 }), null);
+  assert.equal(parseLoadEvent({ ...loadReport, clockOffsetMs: undefined }), null);
+  assert.equal(parseLoadEvent({ ...loadReport, latency: { ...loadReport.latency, p99Us: '295000' } }), null);
+  assert.equal(parseLoadEvent({ ...loadReport, latency: undefined }), null);
 });

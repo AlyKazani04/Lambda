@@ -6,6 +6,11 @@ export default function Slowloris({ events }: { events: SlowlorisEvent[] }) {
   return (
     <div>
       <h2>Slowloris ({events.length})</h2>
+      <p>
+        Rows are watchdog kills. A client that keeps sending bytes past the phase
+        timeout is logged by the proxy as <code>reason=progress_rearmed</code> and
+        is not killed, so it produces no row here.
+      </p>
       <table border={1} cellPadding={4} style={{ borderCollapse: 'collapse' }}>
         <thead>
           <tr>

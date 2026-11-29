@@ -1,4 +1,4 @@
-import type { AnomalyEvent, FrameEvent, FrameTlsMode, ReassemblyEvent, RetransmitEvent, SlowlorisEvent, RttEstimateEvent, SniRouteEvent, TcpMetadataEvent, TcpStateEvent } from 'shared-types';
+import type { AnomalyEvent, FrameEvent, FrameTlsMode, LoadReportEvent, ReassemblyEvent, RetransmitEvent, SlowlorisEvent, RttEstimateEvent, SniRouteEvent, TcpMetadataEvent, TcpStateEvent } from 'shared-types';
 
 /**
  * WebSocket payloads cross the wire as JSON and may come from a proxy running
@@ -348,5 +348,58 @@ export function parseReassemblyEvent(payload: unknown): ReassemblyEvent | null {
     bytes: payload['bytes'] as number,
     traceId: hasString(payload, 'traceId') ? (payload['traceId'] as string) : undefined,
     path: hasString(payload, 'path') ? (payload['path'] as string) : undefined,
+  };
+}
+
+export function parseLoadEvent(payload: unknown): LoadReportEvent | null {
+  if (!isRecord(payload)) return null;
+  const phase = payload['phase'];
+  if (phase !== 'progress' && phase !== 'final') return null;
+  const latency = payload['latency'];
+  if (
+    !hasString(payload, 'label') ||
+    !hasString(payload, 'target') ||
+    !hasString(payload, 'startedAt') ||
+    !isFiniteNumber(payload['requests']) ||
+    !isFiniteNumber(payload['ok']) ||
+    !isFiniteNumber(payload['errors']) ||
+    !isFiniteNumber(payload['errorRate']) ||
+    !isFiniteNumber(payload['requestsPerSecond']) ||
+    !isFiniteNumber(payload['bytesIn']) ||
+    !isFiniteNumber(payload['bytesOut']) ||
+    !isFiniteNumber(payload['clockOffsetMs']) ||
+    !isRecord(latency) ||
+    !isFiniteNumber(latency['count']) ||
+    !isFiniteNumber(latency['minUs']) ||
+    !isFiniteNumber(latency['meanUs']) ||
+    !isFiniteNumber(latency['p50Us']) ||
+    !isFiniteNumber(latency['p90Us']) ||
+    !isFiniteNumber(latency['p99Us']) ||
+    !isFiniteNumber(latency['maxUs'])
+  ) {
+    return null;
+  }
+  return {
+    phase,
+    label: payload['label'] as string,
+    target: payload['target'] as string,
+    startedAt: payload['startedAt'] as string,
+    requests: payload['requests'] as number,
+    ok: payload['ok'] as number,
+    errors: payload['errors'] as number,
+    errorRate: payload['errorRate'] as number,
+    requestsPerSecond: payload['requestsPerSecond'] as number,
+    bytesIn: payload['bytesIn'] as number,
+    bytesOut: payload['bytesOut'] as number,
+    clockOffsetMs: payload['clockOffsetMs'] as number,
+    latency: {
+      count: latency['count'] as number,
+      minUs: latency['minUs'] as number,
+      meanUs: latency['meanUs'] as number,
+      p50Us: latency['p50Us'] as number,
+      p90Us: latency['p90Us'] as number,
+      p99Us: latency['p99Us'] as number,
+      maxUs: latency['maxUs'] as number,
+    },
   };
 }

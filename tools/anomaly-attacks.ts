@@ -10,6 +10,7 @@ import { join } from 'node:path';
 import type { AnomalyEvent } from '../packages/shared-types/src/anomaly.js';
 
 import { connectAnomalyBus, replayPcap } from './anomaly-replay.js';
+import { createEventSink } from './event-sink.js';
 
 type Attack = 'port-scan' | 'syn-flood' | 'rst-flood';
 type Subcommand = Attack | 'all';
@@ -233,6 +234,7 @@ const outDir = join(tmpdir(), 'lambda-anomaly-attacks');
 mkdirSync(outDir, { recursive: true });
 const bus = await connectAnomalyBus();
 let ok = true;
+const sink = createEventSink();
 
 for (const attack of selected) {
   const frames = generators[attack]();
@@ -243,7 +245,10 @@ for (const attack of selected) {
 
   const result = replayPcap(pcap, {
     path: pcapPath,
-    publish: (event: AnomalyEvent) => bus?.publishAnomaly(event),
+    publish: (event: AnomalyEvent) => {
+      bus?.publishAnomaly(event);
+      sink.publish('anomaly', event);
+    },
   });
   const detected = result.events.filter((event) => event.kind === attack);
   if (detected.length === 0) {
@@ -255,5 +260,6 @@ for (const attack of selected) {
   }
 }
 
+await sink.close();
 await bus?.close();
 process.exit(ok ? 0 : 1);
