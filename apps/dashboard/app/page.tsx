@@ -2,9 +2,9 @@
 
 import { useEffect, useState, type CSSProperties } from 'react';
 
-import { ANOMALY_CHANNEL, REASSEMBLY_CHANNEL, SNI_ROUTE_CHANNEL, type AnomalyEvent, type FrameEvent, type ReassemblyEvent, type RetransmitEvent, type SlowlorisEvent, type RttEstimateEvent, type SniRouteEvent, type TcpMetadataEvent, type TcpStateEvent } from 'shared-types';
+import { ANOMALY_CHANNEL, LOAD_CHANNEL, REASSEMBLY_CHANNEL, SNI_ROUTE_CHANNEL, type AnomalyEvent, type FrameEvent, type LoadReportEvent, type ReassemblyEvent, type RetransmitEvent, type SlowlorisEvent, type RttEstimateEvent, type SniRouteEvent, type TcpMetadataEvent, type TcpStateEvent } from 'shared-types';
 
-import { parseAnomalyEvent, parseFrameEvent, parseReassemblyEvent, parseRetransmitEvent, parseRttEvent, parseSlowlorisEvent, parseSniRouteEvent, parseTcpEvent, parseTcpStateEvent } from '../lib/stream';
+import { parseAnomalyEvent, parseFrameEvent, parseLoadEvent, parseReassemblyEvent, parseRetransmitEvent, parseRttEvent, parseSlowlorisEvent, parseSniRouteEvent, parseTcpEvent, parseTcpStateEvent } from '../lib/stream';
 import { useServices } from '../lib/use-services';
 
 import Frames from './components/frames';
@@ -56,6 +56,7 @@ export default function Home() {
   const [sniRoutes, setSniRoutes] = useState<SniRouteEvent[]>([]);
   const [anomalies, setAnomalies] = useState<AnomalyEvent[]>([]);
   const [reassembly, setReassembly] = useState<ReassemblyEvent[]>([]);
+  const [loadEvents, setLoadEvents] = useState<LoadReportEvent[]>([]);
   const [connected, setConnected] = useState(false);
 
   useEffect(() => {
@@ -113,6 +114,10 @@ export default function Home() {
         const event = parseReassemblyEvent(message.payload);
         if (event === null) return;
         setReassembly((prev) => [event, ...prev].slice(0, MAX_ROWS));
+      } else if (message.channel === LOAD_CHANNEL) {
+        const event = parseLoadEvent(message.payload);
+        if (event === null) return;
+        setLoadEvents((prev) => [event, ...prev].slice(0, 20));
       }
     };
 
@@ -199,7 +204,7 @@ export default function Home() {
       </aside>
 
       <main style={{ flex: 1, padding: '1.5rem', overflow: 'auto' }}>
-        {view === 'overview' && <Overview />}
+        {view === 'overview' && <Overview loadEvents={loadEvents} />}
         {view === 'frames' && <Frames frames={frames} />}
         {view === 'tcp' && <TcpTable events={tcpEvents} />}
         {view === 'connections' && <Connections events={stateEvents} />}
