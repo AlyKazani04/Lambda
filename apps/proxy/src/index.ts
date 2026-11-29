@@ -13,6 +13,7 @@ import { TcpStateMachine } from './l4/state-machine.js';
 import { RttAnalyser } from './l4/rtt.js';
 import { RetransmitAnalyser } from './l4/retransmit.js';
 import { AnomalyAnalyser } from './l4/anomaly.js';
+import { TcpReassembler } from './l4/reassembly.js';
 import { forward } from './forwarder.js';
 import { matchRoute, pathnameOf } from './router.js';
 import { createPools, startDiscovery } from './upstream.js';
@@ -91,6 +92,12 @@ const anomaly = new AnomalyAnalyser({
 const anomalySweep = setInterval(() => anomaly.sweep(Date.now()), 1_000);
 anomalySweep.unref();
 
+const reassembler = new TcpReassembler({
+  publish: (event) => bus.publishReassembly(event),
+});
+const reassemblySweep = setInterval(() => reassembler.sweep(Date.now()), 1_000);
+reassemblySweep.unref();
+
 const capture = config.captureIface
   ? startCapture({
     iface: config.captureIface,
@@ -115,6 +122,7 @@ const capture = config.captureIface
       rtt.observe(parsed);
       retransmit.observe(parsed);
       anomaly.observe(parsed);
+      reassembler.observe(parsed);
 
       // Publish L4 metadata so the dashboard's TCP table is populated from the
       // capture path. Fire-and-forget: publishTcp never awaits Redis.
@@ -302,6 +310,7 @@ for (const signal of ['SIGTERM', 'SIGINT']) {
     clearInterval(rttSweep);
     clearInterval(retransmitSweep);
     clearInterval(anomalySweep);
+    clearInterval(reassemblySweep);
     void bus.close();
     void (pcapRecorder?.close() ?? Promise.resolve()).finally(() => server.close(() => process.exit(0)));
   });

@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { parseAnomalyEvent, parseFrameEvent, parseRetransmitEvent, parseRttEvent, parseSlowlorisEvent, parseSniRouteEvent, parseTcpEvent } from './stream.js';
+import { parseAnomalyEvent, parseFrameEvent, parseReassemblyEvent, parseRetransmitEvent, parseRttEvent, parseSlowlorisEvent, parseSniRouteEvent, parseTcpEvent } from './stream.js';
 
 const frame = {
   traceId: 'abc',
@@ -194,4 +194,31 @@ test('accepts well-formed anomaly events and rejects malformed ones', () => {
   assert.equal(parseAnomalyEvent({ ...anomaly, ports: '22,443' }), null);
   const aggregate = { ...anomaly, kind: 'syn-flood', scope: 'aggregate', rstCount: 0 };
   assert.deepEqual(parseAnomalyEvent(aggregate), aggregate);
+});
+
+const reassembly = {
+  connectionId: '10.0.0.2:8080|10.0.0.1:51000',
+  from: '10.0.0.1:51000',
+  kind: 'gap-opened',
+  timestamp: 1_700_000_000_000,
+  seq: 1_000,
+  end: 1_010,
+  bytes: 10,
+};
+
+test('accepts well-formed reassembly events and rejects malformed ones', () => {
+  assert.deepEqual(parseReassemblyEvent(reassembly), {
+    ...reassembly,
+    traceId: undefined,
+    path: undefined,
+  });
+  assert.deepEqual(parseReassemblyEvent({ ...reassembly, traceId: 'trace-1', path: '/api/small' }), {
+    ...reassembly,
+    traceId: 'trace-1',
+    path: '/api/small',
+  });
+  assert.equal(parseReassemblyEvent(null), null);
+  assert.equal(parseReassemblyEvent({ ...reassembly, kind: 'bogus' }), null);
+  assert.equal(parseReassemblyEvent({ ...reassembly, seq: '1000' }), null);
+  assert.equal(parseReassemblyEvent({ ...reassembly, bytes: undefined }), null);
 });

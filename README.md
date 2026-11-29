@@ -588,6 +588,12 @@ The attack commands generate deterministic capture traces and replay them
 through the same analyser the proxy uses, so they need no root privileges or
 raw-socket tools. With `REDIS_URL` set, alerts publish to the `anomaly` Redis
 channel and appear in the dashboard's **Anomalies** view with their evidence.
+The B7 `TcpReassembler` is fed from the same capture path and publishes
+`gap-opened`, `gap-filled`, `gap-abandoned`, `sack-gap` and `bytes-reassembled`
+events to the `reassembly` channel; the dashboard's **Reassembly** view lists
+those events with sequence ranges and byte counts. Gap events are useful
+corroborating evidence for scan and flood investigations; B10 detection itself
+remains based on raw packet rates and handshake completion ratios.
 For a live run, start the full stack with `./up.sh`, use the load generator to
 establish the legitimate baseline first, then run the attacks and confirm the
 alerts are absent during baseline and present during each attack.

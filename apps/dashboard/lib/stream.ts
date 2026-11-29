@@ -1,4 +1,4 @@
-import type { AnomalyEvent, FrameEvent, FrameTlsMode, RetransmitEvent, SlowlorisEvent, RttEstimateEvent, SniRouteEvent, TcpMetadataEvent, TcpStateEvent } from 'shared-types';
+import type { AnomalyEvent, FrameEvent, FrameTlsMode, ReassemblyEvent, RetransmitEvent, SlowlorisEvent, RttEstimateEvent, SniRouteEvent, TcpMetadataEvent, TcpStateEvent } from 'shared-types';
 
 /**
  * WebSocket payloads cross the wire as JSON and may come from a proxy running
@@ -317,5 +317,36 @@ export function parseAnomalyEvent(payload: unknown): AnomalyEvent | null {
     rstCount: payload['rstCount'] as number,
     rstRate: payload['rstRate'] as number,
     establishedRsts: payload['establishedRsts'] as number,
+  };
+}
+
+export function parseReassemblyEvent(payload: unknown): ReassemblyEvent | null {
+  if (!isRecord(payload)) return null;
+  const kind = payload['kind'];
+  if (
+    (kind !== 'gap-opened' &&
+      kind !== 'gap-filled' &&
+      kind !== 'gap-abandoned' &&
+      kind !== 'bytes-reassembled' &&
+      kind !== 'sack-gap') ||
+    !hasString(payload, 'connectionId') ||
+    !hasString(payload, 'from') ||
+    !isFiniteNumber(payload['timestamp']) ||
+    !isFiniteNumber(payload['seq']) ||
+    !isFiniteNumber(payload['end']) ||
+    !isFiniteNumber(payload['bytes'])
+  ) {
+    return null;
+  }
+  return {
+    kind,
+    connectionId: payload['connectionId'] as string,
+    from: payload['from'] as string,
+    timestamp: payload['timestamp'] as number,
+    seq: payload['seq'] as number,
+    end: payload['end'] as number,
+    bytes: payload['bytes'] as number,
+    traceId: hasString(payload, 'traceId') ? (payload['traceId'] as string) : undefined,
+    path: hasString(payload, 'path') ? (payload['path'] as string) : undefined,
   };
 }
