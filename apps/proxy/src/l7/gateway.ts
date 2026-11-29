@@ -136,11 +136,14 @@ export function createTlsGateway(options: TlsGatewayOptions): TlsGateway {
     bridge.on('close', () => socket.destroy());
     bridge.push(firstBytes);
 
+    // Client certificates are never requested here, so there is no peer to
+    // authorize. Leave rejectUnauthorized at its secure default: disabling it
+    // would weaken any future requestCert configuration without helping this
+    // path, and it trips CodeQL's certificate-validation rule.
     const tlsSocket = new TLSSocket(bridge, {
       isServer: true,
       secureContext: context,
       requestCert: false,
-      rejectUnauthorized: false,
       ALPNProtocols: ['http/1.1'],
     });
     active.add(tlsSocket);
