@@ -9,6 +9,7 @@ export const SLOWLORIS_CHANNEL = 'slowloris';
 export const SNI_ROUTE_CHANNEL = 'sni-routes';
 export const ANOMALY_CHANNEL = 'anomaly';
 export const REASSEMBLY_CHANNEL = 'reassembly';
+export const LOAD_CHANNEL = 'load';
 
 export const FRAME_HISTORY_KEY = 'frames';
 export const TCP_HISTORY_KEY = 'tcp';
@@ -19,5 +20,6 @@ export const SLOWLORIS_HISTORY_KEY = 'slowloris';
 export const SNI_ROUTE_HISTORY_KEY = 'sni-routes';
 export const ANOMALY_HISTORY_KEY = 'anomaly';
 export const REASSEMBLY_HISTORY_KEY = 'reassembly';
+export const LOAD_HISTORY_KEY = 'load';
 
 export const DEFAULT_HISTORY_LIMIT = 10_000;
