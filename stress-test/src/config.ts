@@ -127,7 +127,7 @@ stress-test — multi-threaded HTTP load generator
   --workers <n>         worker threads, 0 = CPU cores (default 0)
   --seed <n>            RNG seed, recorded in the report (default ${DEFAULTS.seed})
   --weights <list>      scenario overrides, e.g. like:20,follow:5
-  --collector <url>     POST aggregates here; omit to skip shipping
+  --collector <url>     base URL exposing GET /time and POST /aggregates (e.g. .../api)
   --report-interval <ms>  periodic report cadence, 0 = end of run only (default ${DEFAULTS.reportIntervalMs})
   --label <name>        run label carried in the report (default "run")
   --help                this text

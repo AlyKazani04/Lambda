@@ -166,11 +166,14 @@ const scenarios = [
   {
     title: 'Load generation + performance',
     proves: 'Closed-loop generator reports throughput and latency percentiles.',
-    look: 'req/s, p50/p90/p99 summary; /health counters confirm rotation',
+    look: 'Overview -> Latest stress run; dashboard container logs; req/p50/p99 summary',
     run() {
       if (!ensureStack()) return false;
       if (!ensureBuild()) return false;
-      return runShell(`node stress-test/dist/index.js --target ${proxyBase} --duration 30000 --concurrency 64 --ramp 5000`);
+      return runShell(
+        `node stress-test/dist/index.js --target ${proxyBase} --duration 30000 --concurrency 64 --ramp 5000 ` +
+        `--collector ${shellQuote(`${dashboardBase}/api`)} --label demo-load --report-interval 5000`,
+      );
     },
   },
   {

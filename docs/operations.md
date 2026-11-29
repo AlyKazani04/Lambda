@@ -113,7 +113,7 @@ not a dashboard panel.
 | `./up.sh` / `./down.sh` | Full-stack harness: preflight, healthchecks, collector URLs, netem, teardown. |
 | `pnpm stack:up` / `pnpm stack:down` | Aliases for `./up.sh` and `./down.sh`. |
 | `pnpm test:harness` | Unit-test the harness and both `capture-check.sh` outcomes. |
-| `node stress-test/dist/index.js` | Load generator; pass `--target http://<laptop-a>:8080` on the second laptop. |
+| `node stress-test/dist/index.js` | Load generator; pass `--target http://<laptop-a>:8080` on the second laptop and `--collector http://<laptop-a>:3000/api` to ship reports. |
 | `tools/handshake-replay.sh` | Replay a pcap through the B3 handshake path without capture privileges. |
 | `tools/tcp-replay.sh` | Replay a pcap through the parser and publish L4 metadata to the dashboard TCP tab. |
 | `tools/state-replay.sh` | Replay a pcap through the B6 TCP state machine. |
@@ -157,8 +157,11 @@ Replay scenarios publish directly to the Compose Redis from the host. Redis is
 is blocked; it needs a dashboard rebuild before it exists in a running stack,
 so the demo does not use it by default. Set `DEMO_EVENT_URL` to opt in.
 Handshake replay, TLS wire verification and parser validation remain
-console-only; the menu says so explicitly. The aggregate collector is still a
-logging sink, not a dashboard panel.
+console-only; the menu says so explicitly. Load reports are no longer a logging
+sink: the demo passes `--collector <dashboard>/api`, the dashboard publishes
+them to the `load` channel, shows the latest run on Overview, and writes a
+headline line to the container log. Rebuild the dashboard image to pick this up
+in a running Compose stack.
 
 Full verification recipes belong to
 [docs/l4-pipeline.md](./l4-pipeline.md),
@@ -235,8 +238,10 @@ acceptance checklist are in [docs/cross-machine-runbook.md](./cross-machine-runb
 - **Default target.** The load generator defaults to `http://127.0.0.1:3001`
   (the stub). On B with a blank `--target` it aims at B's own loopback and
   reports 100% transport errors within seconds. Always pass
-  `--target http://<laptop-a>:8080`. Set `--collector` as well, or the clock
-  offset is `unavailable` and no aggregates are shipped.
+  `--target http://<laptop-a>:8080`. Set
+  `--collector http://<laptop-a>:3000/api` as well; the base URL must expose
+  `/time` and `/aggregates`, so the bare dashboard root returns 404s. Without a
+  collector the clock offset is `unavailable` and no aggregates are shipped.
 - **Exposing the proxy.** The base compose file binds `:8080` and `:3000` to
   `127.0.0.1`. Use `./up.sh --remote` with `compose.tailscale.yml` (Tailscale
   IP) or `./up.sh --lan` with `compose.lan-harness.yml` (`0.0.0.0`); the
