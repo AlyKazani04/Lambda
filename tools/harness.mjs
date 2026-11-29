@@ -401,6 +401,31 @@ async function verifyServices(options, deps) {
 
 export async function verifyCollector(options, deps = defaultDeps) {
   const base = `http://${serviceHost(options)}:3000`;
+  const probe = {
+    phase: 'progress',
+    summary: {
+      label: 'harness-probe',
+      target: 'http://127.0.0.1:8080',
+      startedAt: new Date().toISOString(),
+      requests: 0,
+      ok: 0,
+      errors: 0,
+      errorRate: 0,
+      requestsPerSecond: 0,
+      bytesIn: 0,
+      bytesOut: 0,
+      clock: { offsetMs: 0 },
+      latency: {
+        count: 0,
+        minUs: 0,
+        meanUs: 0,
+        p50Us: 0,
+        p90Us: 0,
+        p99Us: 0,
+        maxUs: 0,
+      },
+    },
+  };
   let timeResponse;
   let timeBody;
   try {
@@ -425,7 +450,7 @@ export async function verifyCollector(options, deps = defaultDeps) {
     reportResponse = await deps.fetch(`${base}/api/aggregates`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ phase: 'progress', summary: { label: 'harness-probe' } }),
+      body: JSON.stringify(probe),
       signal: AbortSignal.timeout(5_000),
     });
     reportBody = await reportResponse.json();
@@ -468,7 +493,7 @@ function printSummary(options, deps) {
     deps.log(`  curl http://${host}:8080/health`);
     deps.log(
       `  node stress-test/dist/index.js --target http://${host}:8080 ` +
-        `--collector http://${host}:3000 --duration 30000 --concurrency 64 ` +
+        `--collector http://${host}:3000/api --duration 30000 --concurrency 64 ` +
         `--ramp 5000 --label cross-machine`,
     );
     deps.log('Redis stays on the compose network; B only posts HTTP aggregates.');

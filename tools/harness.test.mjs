@@ -269,6 +269,26 @@ test('verifyCollector rejects a stale dashboard image that serves HTML', async (
   assert.equal(urls[0], 'http://127.0.0.1:3000/api/time');
 });
 
+test('verifyCollector sends a report the new collector accepts', async () => {
+  let sent;
+  const deps = makeDeps({
+    fetch: async (url, init) => {
+      if (url.endsWith('/api/time')) {
+        return { ok: true, status: 200, json: async () => ({ now: 1_700_000_000_000 }) };
+      }
+      sent = JSON.parse(init.body);
+      return { ok: true, status: 200, json: async () => ({ ok: true }) };
+    },
+  });
+
+  await verifyCollector(parseArgs(['up'], {}), deps);
+  assert.equal(sent.phase, 'progress');
+  assert.equal(sent.summary.label, 'harness-probe');
+  assert.equal(typeof sent.summary.requests, 'number');
+  assert.equal(typeof sent.summary.latency.p99Us, 'number');
+  assert.equal(typeof sent.summary.clock.offsetMs, 'number');
+});
+
 test('expectedBindings and serviceHost switch with remote mode', () => {
   const local = parseArgs(['up'], {});
   assert.deepEqual(expectedBindings(local), [
