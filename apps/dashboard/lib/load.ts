@@ -1,6 +1,6 @@
 import { LOAD_CHANNEL, LOAD_HISTORY_KEY, type LoadReportEvent } from 'shared-types';
 
-import { parseLoadEvent } from './stream.js';
+import { parseLoadEvent } from './stream';
 
 export interface LoadStore {
   publish(channel: string, message: string): Promise<void>;
@@ -10,6 +10,25 @@ export interface LoadStore {
 
 export interface LoadStoreOptions {
   historyLimit: number;
+}
+
+export interface RedisLoadClient {
+  publish(channel: string, message: string): Promise<unknown>;
+  lpush(key: string, value: string): Promise<unknown>;
+  ltrim(key: string, start: number, stop: number): Promise<unknown>;
+}
+
+export function createLoadStore(client: RedisLoadClient): LoadStore {
+  return {
+    publish: async (channel, message) => {
+      await client.publish(channel, message);
+    },
+    append: async (key, value, limit) => {
+      await client.lpush(key, value);
+      await client.ltrim(key, 0, Math.max(1, limit) - 1);
+    },
+    log: (line) => console.log(line),
+  };
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -46,6 +65,17 @@ export function formatLoadLogLine(event: LoadReportEvent): string {
     `p99=${(event.latency.p99Us / 1000).toFixed(1)}ms ` +
     `errors=${event.errorRate.toFixed(2)}%`
   );
+}
+
+export function formatLoadCard(event: LoadReportEvent): string[] {
+  return [
+    `${event.label} — ${event.phase}`,
+    `${event.requestsPerSecond.toFixed(1)} req/s · ` +
+      `p50 ${(event.latency.p50Us / 1000).toFixed(1)}ms · ` +
+      `p99 ${(event.latency.p99Us / 1000).toFixed(1)}ms`,
+    `${event.requests} requests · ${event.errorRate.toFixed(2)}% errors · ` +
+      `${event.startedAt.slice(11, 19)}Z`,
+  ];
 }
 
 export async function handleLoadReport(

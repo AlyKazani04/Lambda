@@ -6,6 +6,8 @@ import {
   ANOMALY_HISTORY_KEY,
   REASSEMBLY_CHANNEL,
   REASSEMBLY_HISTORY_KEY,
+  LOAD_CHANNEL,
+  LOAD_HISTORY_KEY,
   FRAME_CHANNEL,
   FRAME_HISTORY_KEY,
   TCP_CHANNEL,
@@ -61,7 +63,7 @@ export function createBridge(config: BridgeConfig): RedisBridge {
   });
 
   void subscriber
-    .subscribe(FRAME_CHANNEL, TCP_CHANNEL, TCP_STATE_CHANNEL, RTT_CHANNEL, RETRANSMIT_CHANNEL, SLOWLORIS_CHANNEL, SNI_ROUTE_CHANNEL, ANOMALY_CHANNEL, REASSEMBLY_CHANNEL)
+    .subscribe(FRAME_CHANNEL, TCP_CHANNEL, TCP_STATE_CHANNEL, RTT_CHANNEL, RETRANSMIT_CHANNEL, SLOWLORIS_CHANNEL, SNI_ROUTE_CHANNEL, ANOMALY_CHANNEL, REASSEMBLY_CHANNEL, LOAD_CHANNEL)
     .catch(() => undefined);
 
   function parse(message: string): unknown {
@@ -126,6 +128,11 @@ export function createBridge(config: BridgeConfig): RedisBridge {
       for (const item of reassembly.reverse()) {
         if (ws.readyState !== WebSocket.OPEN) return;
         ws.send(JSON.stringify({ channel: REASSEMBLY_CHANNEL, payload: parse(item) }));
+      }
+      const load = await reader.lrange(LOAD_HISTORY_KEY, 0, backfillLimit - 1);
+      for (const item of load.reverse()) {
+        if (ws.readyState !== WebSocket.OPEN) return;
+        ws.send(JSON.stringify({ channel: LOAD_CHANNEL, payload: parse(item) }));
       }
     } catch (err) {
       console.error(`backfill failed: ${err instanceof Error ? err.message : String(err)}`);

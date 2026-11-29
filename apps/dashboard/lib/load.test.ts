@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 
 import { LOAD_CHANNEL, LOAD_HISTORY_KEY } from 'shared-types';
 
-import { formatLoadLogLine, handleLoadReport, toLoadReportEvent } from './load.js';
+import { createLoadStore, formatLoadCard, formatLoadLogLine, handleLoadReport, toLoadReportEvent } from './load.js';
 
 const summary = {
   label: 'demo-load',
@@ -71,6 +71,16 @@ test('formats one container log line with the headline run numbers', () => {
   );
 });
 
+test('formats the three Overview card lines', () => {
+  const event = toLoadReportEvent(body);
+  assert.notEqual(event, null);
+  assert.deepEqual(formatLoadCard(event!), [
+    'demo-load — final',
+    '218.5 req/s · p50 27.0ms · p99 295.0ms',
+    '437 requests · 1.14% errors · 10:17:00Z',
+  ]);
+});
+
 test('publishes, appends to bounded history, and logs the report', async () => {
   const { calls, store } = fakeStore();
   const ok = await handleLoadReport(body, store, { historyLimit: 7 });
@@ -94,4 +104,30 @@ test('logs a store failure and reports it to the caller', async () => {
   };
   assert.equal(await handleLoadReport(body, store, { historyLimit: 7 }), false);
   assert.deepEqual(calls, ['log:collector store failed: redis down']);
+});
+
+test('Redis adapter publishes once and trims history to the configured cap', async () => {
+  const calls: string[] = [];
+  const client = {
+    publish: async (channel: string, message: string) => {
+      calls.push(`publish:${channel}:${message}`);
+      return 1;
+    },
+    lpush: async (key: string, value: string) => {
+      calls.push(`lpush:${key}:${value}`);
+      return 1;
+    },
+    ltrim: async (key: string, start: number, stop: number) => {
+      calls.push(`ltrim:${key}:${start}:${stop}`);
+      return 'OK';
+    },
+  };
+  const store = createLoadStore(client);
+  await store.publish(LOAD_CHANNEL, 'payload');
+  await store.append(LOAD_HISTORY_KEY, 'payload', 7);
+  assert.deepEqual(calls, [
+    'publish:load:payload',
+    'lpush:load:payload',
+    'ltrim:load:0:6',
+  ]);
 });
