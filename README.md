@@ -158,6 +158,23 @@ pnpm typecheck
 pnpm build
 ```
 
+## Demo
+
+Run the guided demo against the running Compose stack:
+
+```bash
+./up.sh --netem off   # or ./up.sh --lan / ./up.sh --remote
+./demo.sh             # or pnpm demo
+```
+
+The menu is navigated with Up/Down and Enter. It resolves the published proxy
+and dashboard addresses (loopback, LAN or Tailscale) and prints them at startup.
+Scenarios cover round-robin routing, trace correlation, live slowloris, pcap
+replay into the TCP/RTT/Retransmits/Connections/Anomalies tabs, TLS/SNI
+verification, load generation and parser validation. No extra container, host
+Redis port or sudo is required. See [docs/operations.md](docs/operations.md) for
+the scenario list, environment overrides and console-only caveats.
+
 Daily operations, Docker caveats, environment variables, CI and the two-laptop
 rig are documented in [docs/operations.md](docs/operations.md).
 
