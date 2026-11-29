@@ -520,6 +520,78 @@ the proxy with `netem loss 0.5%` applied to the physical NIC (see
 [Verifying B3](#verifying-b3)), then compare the dashboard's global rate with
 the injected loss. Always run `netem-down.sh` afterwards.
 
+## B10 — passive anomaly detection
+
+`apps/proxy/src/l4/anomaly.ts` watches captured TCP packets and raises alerts
+for three attack shapes. It is observational: nothing is blocked, dropped or
+rejected. A passive observer has no reliable way to stop an attack; it can only
+characterise it with evidence.
+
+| Kind | Signal | Evidence on the event |
+| ---- | ------ | --------------------- |
+| `port-scan` | Many distinct destination ports from one source, mostly unanswered | source, destination, probed ports, unanswered ratio |
+| `syn-flood` | SYN rate vs completed-handshake ratio, per source and aggregate | SYN rate, completion ratio, SYN count |
+| `rst-flood` | RST rate on connections that completed a handshake | RST count, RST rate, established RST count |
+
+Counters are per source/destination pair plus one aggregate set, all in a
+5-second sliding window. Handshakes are matched SYN → SYN-ACK → ACK, and a
+retransmitted SYN (same port, destination and sequence) is counted once, so a
+lossy link does not look like a flood. Per-source state is capped at 4,096
+entries and expires after 30 s; each source tracks at most 2,048 handshakes and
+2,048 SYN records in the window. Alerts have a 30-second cooldown per kind and
+scope.
+
+### Threshold tuning
+
+The load generator was run locally against the stub before choosing defaults:
+15 s, concurrency 50, ramp 2 s, 16,536 requests, **1,102 req/s** from one
+source IP. Every default sits well above that legitimate peak:
+
+| Threshold | Default | Reason |
+| --------- | ------- | ------ |
+| `ANOMALY_WINDOW_MS` | 5000 | Long enough to smooth bursts, short enough to react |
+| `ANOMALY_MIN_DISTINCT_PORTS` | 16 | Normal traffic uses one or two destination ports |
+| `ANOMALY_MIN_UNANSWERED_RATIO` | 0.8 | A scan is mostly unanswered; load is mostly completed |
+| `ANOMALY_MIN_SYN_RATE` | 4000/s | ~3.6x the measured 1,102 req/s per source |
+| `ANOMALY_MIN_AGGREGATE_SYN_RATE` | 10000/s | Catches distributed sources that evade per-source thresholds |
+| `ANOMALY_MAX_COMPLETION_RATIO` | 0.2 | Ratio, not absolute rate, is robust to load changes |
+| `ANOMALY_MIN_RST_COUNT` | 20 | Normal reset traffic is rare |
+| `ANOMALY_MIN_RST_RATE` | 8/s | Above any legitimate reset burst |
+| `ANOMALY_MIN_AGGREGATE_RST_RATE` | 40/s | Distributed reset flood guard |
+
+The acceptance test replays 6,000 completed handshakes over 5 s (1,200/s,
+slightly above the measured peak) with the default thresholds and asserts that
+**no alert fires**. All thresholds are configurable through the `ANOMALY_*`
+environment variables above.
+
+### What this detector cannot see
+
+A full TCP connect scan completes the handshake and is indistinguishable from
+legitimate traffic at L4 — it cannot be detected here. Spoofed source addresses
+defeat per-source counting, which is why the aggregate rate exists. A
+distributed flood stays under per-source thresholds by design. These are
+limits of passive transport-layer observation, not implementation gaps.
+
+### Verifying B10
+
+```bash
+pnpm test
+tools/anomaly-attack.sh port-scan
+tools/anomaly-attack.sh syn-flood
+tools/anomaly-attack.sh rst-flood
+tools/anomaly-attack.sh all
+tools/anomaly-replay.sh /path/to/capture.pcap
+REDIS_URL=redis://<redis-ip>:6379 tools/anomaly-replay.sh /path/to/capture.pcap
+```
+
+The attack commands generate deterministic capture traces and replay them
+through the same analyser the proxy uses, so they need no root privileges or
+raw-socket tools. With `REDIS_URL` set, alerts publish to the `anomaly` Redis
+channel and appear in the dashboard's **Anomalies** view with their evidence.
+For a live run, start the full stack with `./up.sh`, use the load generator to
+establish the legitimate baseline first, then run the attacks and confirm the
+alerts are absent during baseline and present during each attack.
+
 ## Stress-test generator (F4)
 
 `stress-test/` generates a controlled flood of HTTP traffic at the proxy and
@@ -640,6 +712,8 @@ itself.
 | `tools/state-replay.sh`          | Replay a pcap through the B6 state machine (see B6)                |
 | `tools/rtt-replay.sh`            | Replay a pcap through the B5 RTT estimator (see B5)                |
 | `tools/retransmit-replay.sh`     | Replay a pcap through B4 retransmission detection (see B4)         |
+| `tools/anomaly-attack.sh`        | Generate and detect B10 attacks (see B10)                          |
+| `tools/anomaly-replay.sh`        | Replay a pcap through B10 anomaly detection (see B10)              |
 
 ## Continuous integration
 

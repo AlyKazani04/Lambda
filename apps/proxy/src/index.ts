@@ -12,6 +12,7 @@ import { createConsoleHandshakePublisher, HandshakeAnalyser } from './l4/handsha
 import { TcpStateMachine } from './l4/state-machine.js';
 import { RttAnalyser } from './l4/rtt.js';
 import { RetransmitAnalyser } from './l4/retransmit.js';
+import { AnomalyAnalyser } from './l4/anomaly.js';
 import { forward } from './forwarder.js';
 import { matchRoute, pathnameOf } from './router.js';
 import { createPools, startDiscovery } from './upstream.js';
@@ -76,6 +77,20 @@ const retransmit = new RetransmitAnalyser({
 const retransmitSweep = setInterval(() => retransmit.sweep(), 1_000);
 retransmitSweep.unref();
 
+const anomaly = new AnomalyAnalyser({
+  thresholds: config.anomalyThresholds,
+  publish: (event) => {
+    console.warn(
+      `anomaly ${event.kind} scope=${event.scope} source=${event.source} ` +
+        `destination=${event.destination} rate=${event.synRate.toFixed(2)} ` +
+        `completion=${(event.completionRatio * 100).toFixed(1)}%`,
+    );
+    bus.publishAnomaly(event);
+  },
+});
+const anomalySweep = setInterval(() => anomaly.sweep(Date.now()), 1_000);
+anomalySweep.unref();
+
 const capture = config.captureIface
   ? startCapture({
     iface: config.captureIface,
@@ -99,6 +114,7 @@ const capture = config.captureIface
       stateMachine.observe(parsed);
       rtt.observe(parsed);
       retransmit.observe(parsed);
+      anomaly.observe(parsed);
 
       // Publish L4 metadata so the dashboard's TCP table is populated from the
       // capture path. Fire-and-forget: publishTcp never awaits Redis.
@@ -285,6 +301,7 @@ for (const signal of ['SIGTERM', 'SIGINT']) {
     clearInterval(stateSweep);
     clearInterval(rttSweep);
     clearInterval(retransmitSweep);
+    clearInterval(anomalySweep);
     void bus.close();
     void (pcapRecorder?.close() ?? Promise.resolve()).finally(() => server.close(() => process.exit(0)));
   });

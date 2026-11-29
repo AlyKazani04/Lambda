@@ -1,6 +1,7 @@
 // Proxy configuration (F2 / A1).
 
-import { DEFAULT_HISTORY_LIMIT } from 'shared-types';
+import { DEFAULT_ANOMALY_THRESHOLDS, DEFAULT_HISTORY_LIMIT } from 'shared-types';
+import type { AnomalyThresholds } from 'shared-types';
 
 export interface UpstreamTarget {
   host: string;
@@ -49,6 +50,9 @@ export interface ProxyConfig {
   slowlorisHeadersMs: number;
   slowlorisBodyMs: number;
   slowlorisIdleMs: number;
+
+  /** B10: sliding-window thresholds for passive anomaly detection. */
+  anomalyThresholds: AnomalyThresholds;
 
   /** A8: TLS termination and SNI routing. Disabled by default. */
   tlsEnabled: boolean;
@@ -136,6 +140,22 @@ function readTimeoutMs(env: NodeJS.ProcessEnv, name: string, fallback: number): 
   const value = Number(raw);
   if (!Number.isInteger(value) || value <= 0 || value > 3_600_000) {
     throw new Error(`${name} must be an integer number of milliseconds in 1..3600000, got ${JSON.stringify(raw)}`);
+  }
+  return value;
+}
+
+function readThreshold(
+  env: NodeJS.ProcessEnv,
+  name: string,
+  fallback: number,
+  min: number,
+  max: number,
+): number {
+  const raw = env[name];
+  if (raw === undefined || raw.trim() === '') return fallback;
+  const value = Number(raw);
+  if (!Number.isFinite(value) || value < min || value > max) {
+    throw new Error(`${name} must be a number in ${min}..${max}, got ${JSON.stringify(raw)}`);
   }
   return value;
 }
@@ -334,6 +354,17 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ProxyConfig {
     slowlorisHeadersMs: readTimeoutMs(env, 'SLOWLORIS_HEADERS_MS', DEFAULT_SLOWLORIS_HEADERS_MS),
     slowlorisBodyMs: readTimeoutMs(env, 'SLOWLORIS_BODY_MS', DEFAULT_SLOWLORIS_BODY_MS),
     slowlorisIdleMs: readTimeoutMs(env, 'SLOWLORIS_IDLE_MS', DEFAULT_SLOWLORIS_IDLE_MS),
+    anomalyThresholds: {
+      windowMs: readThreshold(env, 'ANOMALY_WINDOW_MS', DEFAULT_ANOMALY_THRESHOLDS.windowMs, 1_000, 3_600_000),
+      minDistinctPorts: readThreshold(env, 'ANOMALY_MIN_DISTINCT_PORTS', DEFAULT_ANOMALY_THRESHOLDS.minDistinctPorts, 1, 65_535),
+      minUnansweredRatio: readThreshold(env, 'ANOMALY_MIN_UNANSWERED_RATIO', DEFAULT_ANOMALY_THRESHOLDS.minUnansweredRatio, 0, 1),
+      minSynRate: readThreshold(env, 'ANOMALY_MIN_SYN_RATE', DEFAULT_ANOMALY_THRESHOLDS.minSynRate, 0, 1_000_000),
+      minAggregateSynRate: readThreshold(env, 'ANOMALY_MIN_AGGREGATE_SYN_RATE', DEFAULT_ANOMALY_THRESHOLDS.minAggregateSynRate, 0, 1_000_000),
+      maxCompletionRatio: readThreshold(env, 'ANOMALY_MAX_COMPLETION_RATIO', DEFAULT_ANOMALY_THRESHOLDS.maxCompletionRatio, 0, 1),
+      minRstCount: readThreshold(env, 'ANOMALY_MIN_RST_COUNT', DEFAULT_ANOMALY_THRESHOLDS.minRstCount, 1, 1_000_000),
+      minRstRate: readThreshold(env, 'ANOMALY_MIN_RST_RATE', DEFAULT_ANOMALY_THRESHOLDS.minRstRate, 0, 1_000_000),
+      minAggregateRstRate: readThreshold(env, 'ANOMALY_MIN_AGGREGATE_RST_RATE', DEFAULT_ANOMALY_THRESHOLDS.minAggregateRstRate, 0, 1_000_000),
+    },
     tlsEnabled: readEnabledWithDefault(env, 'TLS_ENABLED', false),
     tlsPort: readInt(env, 'TLS_PORT', DEFAULT_TLS_PORT),
     tlsCertFile: env.TLS_CERT_FILE?.trim() ?? DEFAULT_TLS_CERT_FILE,

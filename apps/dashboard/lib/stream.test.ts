@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { parseFrameEvent, parseRetransmitEvent, parseRttEvent, parseSlowlorisEvent, parseSniRouteEvent, parseTcpEvent } from './stream.js';
+import { parseAnomalyEvent, parseFrameEvent, parseRetransmitEvent, parseRttEvent, parseSlowlorisEvent, parseSniRouteEvent, parseTcpEvent } from './stream.js';
 
 const frame = {
   traceId: 'abc',
@@ -162,4 +162,36 @@ test('accepts slowloris events and rejects an unknown phase', () => {
   });
   assert.equal(parseSlowlorisEvent({ ...slowloris, phase: 'bogus' }), null);
   assert.equal(parseSlowlorisEvent({ ...slowloris, elapsedMs: '15' }), null);
+});
+
+const anomaly = {
+  kind: 'port-scan',
+  scope: 'source',
+  source: '10.0.0.1:51000',
+  destination: '10.0.0.2',
+  timestamp: 1_700_000_000_000,
+  windowMs: 5_000,
+  synCount: 64,
+  synRate: 12_800,
+  completedCount: 2,
+  unansweredCount: 62,
+  unansweredRatio: 0.97,
+  completionRatio: 0.03,
+  distinctPorts: 32,
+  ports: [22, 80, 443],
+  rstCount: 4,
+  rstRate: 0.8,
+  establishedRsts: 1,
+};
+
+test('accepts well-formed anomaly events and rejects malformed ones', () => {
+  assert.deepEqual(parseAnomalyEvent(anomaly), anomaly);
+  assert.equal(parseAnomalyEvent(null), null);
+  assert.equal(parseAnomalyEvent({ ...anomaly, kind: 'bogus' }), null);
+  assert.equal(parseAnomalyEvent({ ...anomaly, scope: 'global' }), null);
+  assert.equal(parseAnomalyEvent({ ...anomaly, synRate: undefined }), null);
+  assert.equal(parseAnomalyEvent({ ...anomaly, ports: [22, '443'] }), null);
+  assert.equal(parseAnomalyEvent({ ...anomaly, ports: '22,443' }), null);
+  const aggregate = { ...anomaly, kind: 'syn-flood', scope: 'aggregate', rstCount: 0 };
+  assert.deepEqual(parseAnomalyEvent(aggregate), aggregate);
 });

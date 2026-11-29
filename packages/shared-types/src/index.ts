@@ -1,3 +1,4 @@
+export * from './anomaly.js';
 export * from './channels.js';
 export * from './frame.js';
 export * from './rtt.js';
